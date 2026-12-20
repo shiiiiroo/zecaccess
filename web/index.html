@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZecAccess | Shielded Payment Access Gateway</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --card: #161b22;
+      --border: #30363d;
+      --primary: #f5a623;
+      --primary-hover: #e09618;
+      --accent: #58a6ff;
+      --text: #c9d1d9;
+      --text-bright: #ffffff;
+      --text-muted: #8b949e;
+      --success: #238636;
+      --danger: #da3633;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.5;
+      padding: 24px;
+    }
+    .container { max-width: 1000px; margin: 0 auto; }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 20px;
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    h1 { color: var(--text-bright); font-size: 1.6rem; display: flex; align-items: center; gap: 10px; }
+    .badge {
+      font-size: 0.75rem;
+      padding: 3px 8px;
+      border-radius: 12px;
+      background: #21262d;
+      color: var(--primary);
+      border: 1px solid var(--border);
+    }
+    .badge.success { background: rgba(35, 134, 54, 0.2); color: #3fb950; border-color: rgba(35, 134, 54, 0.4); }
+    .honest-note {
+      background: #1f242c;
+      border-left: 4px solid var(--primary);
+      padding: 12px 16px;
+      margin-bottom: 24px;
+      border-radius: 4px;
+      font-size: 0.9rem;
+    }
+    .honest-note strong { color: var(--text-bright); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .card h2 {
+      font-size: 1.15rem;
+      color: var(--text-bright);
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    label { display: block; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%;
+      background: #0d1117;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      margin-bottom: 12px;
+      font-family: inherit;
+    }
+    button {
+      background: var(--primary);
+      color: #000;
+      font-weight: 600;
+      border: none;
+      padding: 9px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: background 0.15s ease;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.secondary {
+      background: #21262d;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.secondary:hover { background: #30363d; }
+    pre {
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 0.8rem;
+      overflow-x: auto;
+      max-height: 240px;
+      color: #79c0ff;
+    }
+    .btn-group { display: flex; gap: 8px; }
+    .status-pill {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+    .status-pill.online { background: #3fb950; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>ZecAccess Gateway <span class="badge">Zcash Build Weekend</span></h1>
+        <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: 4px;">
+          Shielded-payment proof-of-authorization capability gateway for edge/IoT & S2S
+        </p>
+      </div>
+      <div id="adapter-status" class="badge success">
+        <span class="status-pill online"></span> Gateway Active
+      </div>
+    </header>
+
+    <div class="honest-note">
+      <strong>Honest Architecture Scope:</strong> ZecAccess does not use zero-knowledge proofs of its own.
+      The shielded payment <em>is</em> the proof of authorization. The gateway holds only an incoming viewing key (never spending keys).
+      Resource servers verify short-lived (60s) tokens bound to client keys via Ed25519 PoP.
+    </div>
+
+    <div class="grid">
+      <!-- Challenge Flow -->
+      <div class="card">
+        <h2>1. Request Access Challenge</h2>
+        <label>Resource</label>
+        <input id="res-name" type="text" value="device:valve-1">
+
+        <label>Action / Scope</label>
+        <input id="res-scope" type="text" value="cmd:open">
+
+        <label>Client Public Key (Ed25519 Base64URL)</label>
+        <input id="client-pubkey" type="text" placeholder="Generated automatically or enter key">
+
+        <div class="btn-group">
+          <button id="btn-create-challenge">Create Challenge</button>
+          <button id="btn-gen-keys" class="secondary">New Demo Key</button>
+        </div>
+
+        <div style="margin-top: 16px;">
+          <label>Issued Challenge</label>
+          <pre id="challenge-output">// Challenge response will appear here</pre>
+        </div>
+      </div>
+
+      <!-- Mock Payment & Mining -->
+      <div class="card">
+        <h2>2. Shielded Payment (Mock Control)</h2>
+        <label>Challenge Memo</label>
+        <input id="pay-memo" type="text" placeholder="ZA1:...">
+
+        <label>Amount (Zatoshis)</label>
+        <input id="pay-amount" type="number" value="50000">
+
+        <div class="btn-group">
+          <button id="btn-mock-pay">Send Shielded Tx</button>
+          <button id="btn-mock-mine" class="secondary">Mine 1 Block</button>
+        </div>
+
+        <div style="margin-top: 16px;">
+          <label>Payment & Mining State</label>
+          <pre id="mock-output">// Payment notes and mining info</pre>
+        </div>
+      </div>
+
+      <!-- Token Redemption -->
+      <div class="card">
+        <h2>3. Redeem for Capability Token</h2>
+        <label>Challenge ID</label>
+        <input id="redeem-challenge-id" type="text" placeholder="ch_...">
+
+        <label>Idempotency Key</label>
+        <input id="redeem-idem-key" type="text" value="idem-web-demo-1">
+
+        <div class="btn-group">
+          <button id="btn-redeem">Redeem Token</button>
+          <button id="btn-check-status" class="secondary">Poll Status</button>
+        </div>
+
+        <div style="margin-top: 16px;">
+          <label>Issued JWT (60s Lifetime, Key-Bound)</label>
+          <pre id="token-output">// Access token</pre>
+        </div>
+      </div>
+
+      <!-- Audit Chain -->
+      <div class="card">
+        <h2>4. Tamper-Evident Audit Log</h2>
+        <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 12px;">
+          Privacy-preserving hash chain (no raw txids, no memos, no IP addresses).
+        </p>
+        <div class="btn-group">
+          <button id="btn-verify-audit">Verify Hash Chain</button>
+          <button id="btn-refresh-audit" class="secondary">Refresh Log</button>
+        </div>
+        <div style="margin-top: 16px;">
+          <pre id="audit-output">// Audit records</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentChallenge = null;
+    let currentKeyPair = null;
+
+    // Real Ed25519 client key via WebCrypto (private key stays in this tab, non-extractable)
+    const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const hex = (buf) => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+
+    document.getElementById('btn-gen-keys').onclick = async () => {
+      try {
+        const kp = await crypto.subtle.generateKey({name: 'Ed25519'}, false, ['sign', 'verify']);
+        currentKeyPair = kp;
+        const pub = await crypto.subtle.exportKey('raw', kp.publicKey);
+        document.getElementById('client-pubkey').value = b64u(pub);
+      } catch (e) {
+        document.getElementById('client-pubkey').value = '';
+        document.getElementById('token-output').textContent =
+          'Ed25519 is not supported by this browser (use a recent Chrome, Edge, Firefox or Safari), or use: zaccli keygen / redeem';
+      }
+    };
+    document.getElementById('btn-gen-keys').click();
+
+    document.getElementById('btn-create-challenge').onclick = async () => {
+      const resource = document.getElementById('res-name').value;
+      const scope = [document.getElementById('res-scope').value];
+      const client_pubkey = document.getElementById('client-pubkey').value;
+
+      try {
+        const res = await fetch('/v1/challenges', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json', 'Idempotency-Key': 'web-' + Date.now()},
+          body: JSON.stringify({resource, scope, client_pubkey})
+        });
+        const data = await res.json();
+        currentChallenge = data;
+        document.getElementById('challenge-output').textContent = JSON.stringify(data, null, 2);
+        if (data.memo) document.getElementById('pay-memo').value = data.memo;
+        if (data.challenge_id) document.getElementById('redeem-challenge-id').value = data.challenge_id;
+      } catch (e) {
+        document.getElementById('challenge-output').textContent = 'Error: ' + e;
+      }
+    };
+
+    document.getElementById('btn-mock-pay').onclick = async () => {
+      const memo = document.getElementById('pay-memo').value;
+      const amount_zat = parseInt(document.getElementById('pay-amount').value, 10);
+      try {
+        const res = await fetch('/mock/v1/pay', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({memo, amount_zat})
+        });
+        const data = await res.json();
+        document.getElementById('mock-output').textContent = JSON.stringify(data, null, 2);
+      } catch (e) {
+        document.getElementById('mock-output').textContent = 'Error: ' + e;
+      }
+    };
+
+    document.getElementById('btn-mock-mine').onclick = async () => {
+      try {
+        const res = await fetch('/mock/v1/mine', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({n: 1})
+        });
+        const data = await res.json();
+        document.getElementById('mock-output').textContent = JSON.stringify(data, null, 2);
+      } catch (e) {
+        document.getElementById('mock-output').textContent = 'Error: ' + e;
+      }
+    };
+
+    document.getElementById('btn-redeem').onclick = async () => {
+      const out = document.getElementById('token-output');
+      const id = document.getElementById('redeem-challenge-id').value.trim();
+      const idem = document.getElementById('redeem-idem-key').value.trim();
+      if (!currentKeyPair) { out.textContent = 'No client key: click "New Demo Key", then create a challenge with it.'; return; }
+      if (!currentChallenge || currentChallenge.challenge_id !== id || !currentChallenge.memo) {
+        out.textContent = 'Create the challenge in this tab first (step 1), so the memo and your key match.'; return;
+      }
+      try {
+        // signature over "ZA1-REDEEM\n" || challenge_id || hex(sha256(memo))
+        const memoHash = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(currentChallenge.memo)));
+        const payload = new TextEncoder().encode('ZA1-REDEEM\n' + id + memoHash);
+        const sig = b64u(await crypto.subtle.sign({name: 'Ed25519'}, currentKeyPair.privateKey, payload));
+        const res = await fetch('/v1/challenges/' + encodeURIComponent(id) + '/redeem', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json', 'Idempotency-Key': idem},
+          body: JSON.stringify({signature: sig})
+        });
+        const data = await res.json();
+        out.textContent = res.status + ' ' + JSON.stringify(data, null, 2);
+      } catch (e) {
+        out.textContent = 'Error: ' + e;
+      }
+    };
+
+    document.getElementById('btn-check-status').onclick = async () => {
+      const id = document.getElementById('redeem-challenge-id').value;
+      try {
+        const res = await fetch('/v1/challenges/' + id);
+        const data = await res.json();
+        document.getElementById('token-output').textContent = JSON.stringify(data, null, 2);
+      } catch (e) {
+        document.getElementById('token-output').textContent = 'Error: ' + e;
+      }
+    };
+
+    document.getElementById('btn-verify-audit').onclick = async () => {
+      try {
+        const res = await fetch('/v1/audit/verify', {
+          headers: {'Authorization': 'Bearer change-me'}
+        });
+        const data = await res.json();
+        document.getElementById('audit-output').textContent = JSON.stringify(data, null, 2);
+      } catch (e) {
+        document.getElementById('audit-output').textContent = 'Error: ' + e;
+      }
+    };
+
+    document.getElementById('btn-refresh-audit').onclick = async () => {
+      try {
+        const res = await fetch('/v1/audit?limit=20', {
+          headers: {'Authorization': 'Bearer change-me'}
+        });
+        const data = await res.json();
+        document.getElementById('audit-output').textContent = JSON.stringify(data, null, 2);
+      } catch (e) {
+        document.getElementById('audit-output').textContent = 'Error: ' + e;
+      }
+    };
+  </script>
+</body>
+</html>

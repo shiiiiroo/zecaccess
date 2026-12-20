@@ -1,0 +1,22 @@
+version: 1
+tiers:
+  - {role: guest,    min_amount_zat: 10000}
+  - {role: operator, min_amount_zat: 50000}
+  - {role: admin,    min_amount_zat: 200000}
+rules:
+  - id: read-telemetry
+    effect: allow
+    roles: [guest, operator, admin]
+    resources: ["device:*"]
+    actions: ["telemetry:read"]
+  - id: actuate-device
+    effect: allow
+    roles: [operator, admin]
+    resources: ["device:valve-*"]
+    actions: ["cmd:open", "cmd:close"]
+    conditions: {max_challenge_age_seconds: 900, require_key_binding: true}
+  - id: no-firmware
+    effect: deny
+    roles: ["*"]
+    resources: ["*"]
+    actions: ["firmware:*"]

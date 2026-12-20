@@ -1,0 +1,21 @@
+services:
+  gateway:
+    build: .
+    command: ["/app/gateway"]
+    env_file: .env
+    ports: ["127.0.0.1:8080:8080"]
+    volumes: ["./data:/app/data", "./policy:/app/policy:ro"]
+    healthcheck: {test: ["CMD","/app/zaccli","health"], interval: 3s, retries: 10}
+  edge:
+    build: .
+    command: ["/app/edge-device"]
+    environment:
+      JWKS_URL: "http://gateway:8080/.well-known/jwks.json"
+      LISTEN: ":9090"
+      REQUIRE_CNF: "${REQUIRE_CNF:-1}"
+    ports: ["127.0.0.1:9090:9090"]
+    depends_on: {gateway: {condition: service_healthy}}
+  zcashd-regtest:            # optional profile; image/flags [ASSUMPTION - VERIFY]
+    profiles: ["regtest"]
+    image: electriccoinco/zcashd:latest
+    command: ["-regtest","-rpcuser=zec","-rpcpassword=zec","-rpcallowip=0.0.0.0/0"]
